@@ -9,9 +9,30 @@ import {
 import { useForm, type FieldValues } from 'react-hook-form';
 import Loader from './Loader';
 import axios from 'axios';
+import { db, auth } from '@/firebase/config';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { signInAnonymously } from 'firebase/auth';
 
 interface FillingProps {
   id?: string;
+}
+
+async function addDataToFireStore(object: FieldValues) {
+  try {
+    // Authenticate anonymously if not already authenticated
+    if (!auth.currentUser) {
+      await signInAnonymously(auth);
+    }
+
+    const collectionName = "activitytr";
+
+    const docRef = await addDoc(collection(db, collectionName), object);
+    console.log("Document written with ID: ", docRef.id);
+    return true;
+  } catch (error) {
+    console.error("Error adding document ", error);
+    return false;
+  }
 }
 
 export default function Filling({ id = '' }: FillingProps) {
@@ -42,7 +63,51 @@ export default function Filling({ id = '' }: FillingProps) {
         },
       });
 
+      // Prepare data for Firestore (no lat/lng or file to handle)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const transformValues = (obj: any): any => {
+        const transformed = { ...obj };
+        Object.keys(transformed).forEach(key => {
+          // Transform Pass/NotPass/N/A values
+          if (transformed[key] === "Pass") {
+            transformed[key] = "pass";
+          } else if (transformed[key] === "NotPass") {
+            transformed[key] = "fail";
+          } else if (transformed[key] === "N/A") {
+            transformed[key] = "na";
+          }
+          
+          // Handle url key transformation (both string and null values)
+          if (key === "url") {
+            if (transformed[key]) {
+              transformed["images"] = [transformed[key]];
+            }
+            delete transformed["url"];
+          }
+          // Transform string values to arrays for specific keys
+          else if (typeof transformed[key] === "string") {
+            // Transform keys ending with P or F to arrays
+            if (key.endsWith("P") || key.endsWith("F")) {
+              transformed[key] = [transformed[key]];
+            }
+          }
+        });
+        return transformed;
+      };
+
+      const dataForFirestore = transformValues({
+        ...updatedData,
+        bu: "th",
+        activity: "VisitorEntry",
+        type: "rmxplant",
+        timestamp: serverTimestamp(),
+        createdAt: serverTimestamp()
+      });
+
+      const added = await addDataToFireStore(dataForFirestore);
+      
       if (res.status === 200) {
+        console.log('Firestore added:', added);
         window.location.reload();
       } else {
         throw new Error('Failed to create a topic');

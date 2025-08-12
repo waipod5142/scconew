@@ -6,6 +6,9 @@ import Loader from './Loader';
 import axios from 'axios';
 import useStorage from '@/hooks/useStorage';
 import useGeoLocation from '@/uti/useGeoLocation';
+import { db, auth } from '@/firebase/config';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { signInAnonymously } from 'firebase/auth';
 
 interface FillingProps {
   id?: string;
@@ -24,6 +27,24 @@ const separationLines: { [key: string]: string } = {
   '16': 'Manual Station & Command Batch',
   '20': 'Plug Surge Protector',
 };
+
+async function addDataToFireStore(object: FieldValues) {
+  try {
+    // Authenticate anonymously if not already authenticated
+    if (!auth.currentUser) {
+      await signInAnonymously(auth);
+    }
+
+    const collectionName = "machinetr";
+
+    const docRef = await addDoc(collection(db, collectionName), object);
+    console.log("Document written with ID: ", docRef.id);
+    return true;
+  } catch (error) {
+    console.error("Error adding document ", error);
+    return false;
+  }
+}
 
 export default function Filling({ id = '' }: FillingProps) {
   const {
@@ -61,7 +82,58 @@ export default function Filling({ id = '' }: FillingProps) {
         },
       });
 
+      // Remove file field and prepare data for Firestore
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
+      const { lat, lng, file, ...dataWithoutFileAndLatLng } = updatedData as any;
+      
+      // Transform values: Pass -> pass, NotPass -> fail, N/A -> na
+      // Transform url to images array, P-suffix and F-suffix keys to arrays
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const transformValues = (obj: any): any => {
+        const transformed = { ...obj };
+        Object.keys(transformed).forEach(key => {
+          // Transform Pass/NotPass/N/A values
+          if (transformed[key] === "Pass") {
+            transformed[key] = "pass";
+          } else if (transformed[key] === "NotPass") {
+            transformed[key] = "fail";
+          } else if (transformed[key] === "N/A") {
+            transformed[key] = "na";
+          }
+          
+          // Handle url key transformation (both string and null values)
+          if (key === "url") {
+            if (transformed[key]) {
+              transformed["images"] = [transformed[key]];
+            }
+            delete transformed["url"];
+          }
+          // Transform string values to arrays for specific keys
+          else if (typeof transformed[key] === "string") {
+            // Transform keys ending with P or F to arrays
+            if (key.endsWith("P") || key.endsWith("F")) {
+              transformed[key] = [transformed[key]];
+            }
+          }
+        });
+        return transformed;
+      };
+
+      const dataForFirestore = transformValues({
+        ...dataWithoutFileAndLatLng,
+        bu: "th",
+        period: "Daily",
+        type: "rmxplant",
+        latitude: lat,
+        longitude: lng,
+        timestamp: serverTimestamp(),
+        createdAt: serverTimestamp()
+      });
+
+      const added = await addDataToFireStore(dataForFirestore);
+      
       if (res.status === 200) {
+        console.log('Firestore added:', added);
         window.location.reload();
       } else {
         throw new Error('Failed to create a topic');

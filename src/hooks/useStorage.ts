@@ -17,7 +17,7 @@ const useStorage = () => {
     const formatFile = file.type.split('/')[1];
     console.log(fileId);
 
-    const storageRef = ref(storage, `images/${fileId}.${formatFile}`);
+    const storageRef = ref(storage, `sccodata/${fileId}.${formatFile}`);
     const uploadTask = uploadBytesResumable(storageRef, file);
 
     uploadTask.on(

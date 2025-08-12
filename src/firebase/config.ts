@@ -1,5 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getStorage } from 'firebase/storage';
+import { getFirestore } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
   //scco5143@gmail.com
@@ -26,14 +28,13 @@ const firebaseConfig = {
   //  messagingSenderId: "350106840602",
   //  appId: "1:350106840602:web:8d85a731449170b723eba3"
 
-  //sccc5143@gmail.com
-  //pwd: 5143sccc
-  apiKey: 'AIzaSyByR6vpXZs1A01EW2L1y03xJtFtRtCH5mc',
-  authDomain: 'scco-4302c.firebaseapp.com',
-  projectId: 'scco-4302c',
-  storageBucket: 'scco-4302c.appspot.com',
-  messagingSenderId: '207080654790',
-  appId: '1:207080654790:web:fa49504530cd97f98654c7',
+
+  apiKey: "AIzaSyDOi9vLxu7CeOtoT1Q-Z5Hq3m4ajmfXYL0",
+  authDomain: "sccc-inseesafety-prod.firebaseapp.com",
+  projectId: "sccc-inseesafety-prod",
+  storageBucket: "sccc-inseesafety-prod.firebasestorage.app",
+  messagingSenderId: "874085997493",
+  appId: "1:874085997493:web:280caa4e438035005097fc",
 };
 
 // Initialize Firebase
@@ -42,4 +43,10 @@ const app = initializeApp(firebaseConfig);
 // Initialize Cloud Storage and get a reference to the service
 const storage = getStorage(app);
 
-export { storage };
+// Initialize Firestore and get a reference to the service
+const db = getFirestore(app);
+
+// Initialize Auth and get a reference to the service
+const auth = getAuth(app);
+
+export { storage, db, auth };
