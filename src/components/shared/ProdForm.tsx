@@ -1,0 +1,220 @@
+import { useState } from 'react';
+import { http } from '@/lib/http';
+import { questions, choices } from '@/lib/dataProd';
+import { useForm, type FieldValues } from 'react-hook-form';
+import Loader from './Loader';
+import axios from 'axios';
+import useStorage from '@/hooks/useStorage';
+import useGeoLocation from '@/uti/useGeoLocation';
+
+interface FillingProps {
+  id?: string;
+}
+
+const separationLines: { [key: string]: string } = {
+  '1': 'Mixer',
+  '3': 'Dragline Scraper',
+  '4': 'Skip Hoist & Weigher',
+  '8': 'Weigher Belt Conv.&Weigher (WBC)',
+  '9': 'Air Compressor',
+  '11': 'Silo & บันได',
+  '12': 'Mould Area',
+  '13': 'AGG Partition',
+  '14': 'Water Pump',
+  '16': 'Manual Station & Command Batch',
+  '20': 'Plug Surge Protector',
+};
+
+export default function Filling({ id = '' }: FillingProps) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    reset,
+  } = useForm();
+
+  const { startUpload, progress, url } = useStorage();
+
+  const location = useGeoLocation();
+
+  // Initialize data with an empty object
+  const [data, setData] = useState<FieldValues>({});
+
+  const onSubmit = async (formData: FieldValues) => {
+    // Merge the form data with the existing data
+    window.scrollTo(0, 0);
+    const updatedData = {
+      ...data,
+      ...formData,
+      id: id,
+      type: 'Daily',
+      url: url,
+      lat: location.coordinates.lat,
+      lng: location.coordinates.lng,
+    };
+    setData(updatedData);
+
+    try {
+      const res = await axios.post(`${http}prodTr_post`, updatedData, {
+        headers: {
+          'Content-type': 'application/json',
+        },
+      });
+
+      if (res.status === 200) {
+        window.location.reload();
+      } else {
+        throw new Error('Failed to create a topic');
+      }
+    } catch (error) {
+      console.error('Error:', error);
+    }
+
+    reset();
+  };
+
+  return (
+    <section id="questions" className="md:px-4 pb-4">
+      <div className="text-center relative">
+        <div className="absolute top-1/2 left-0 w-full h-0.5 bg-slate-900 transform -translate-y-1/2 z-0"></div>
+        <h1 className="text-lg bg-white text-slate-900 relative z-10 py-2 px-4 rounded-lg inline">
+          Daily (FM-SCCO-PROD-003 Production)
+        </h1>
+      </div>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-y-2 md:px-4"
+      >
+        <div className="py-4 rounded-md bg-purple-100 inline-block">
+          <div className="text-2xl text-slate-900 px-4">
+            ผู้ตรวจสอบ Inspector
+          </div>
+          <input
+            {...register('inspector', {
+              required: 'ผู้ตรวจสอบ Inspector',
+            })}
+            type="text"
+            placeholder="ผู้ตรวจสอบ Inspector"
+            className="mx-4 px-4 py-2 rounded"
+          />
+          {errors.inspector && (
+            <p className="text-red-500">{`${errors.inspector?.message}`}</p>
+          )}
+        </div>
+        <div className="py-0">
+          {questions.map((question, index: number) => (
+            <div key={index} className="bg-purple-100 py-2 my-2 rounded-md">
+              {separationLines[question.id] && (
+                <div className="text-center relative">
+                  <div className="absolute top-1/2 left-0 w-full h-0.5 bg-slate-900 transform -translate-y-1/2 z-0"></div>
+                  <h1 className="text-lg bg-white text-slate-900 relative z-10 py-2 px-4 rounded-lg inline">
+                    {separationLines[question.id]}
+                  </h1>
+                </div>
+              )}
+              <div className="p-4">
+                <div className="text-2xl text-slate-900">
+                  {question.id}. {question.question}
+                </div>
+                <p className="text-sm text-left text-slate-400 dark:text-gray-300">
+                  วิธีการตรวจสอบ : {question.howto}
+                </p>
+                <p className="text-sm text-left text-slate-400 dark:text-gray-300">
+                  เกณฑ์การยอมรับ : {question.accept}
+                </p>
+                <div className="py-2">
+                  {choices.map((choice, cIdx) => (
+                    <label
+                      key={cIdx}
+                      className="flex items-center text-2xl px-2"
+                    >
+                      <div
+                        className={`px-4 py-2 text-2xl flex flex-auto gap-4 sm:text-4xl dark:text-gray-300`}
+                      >
+                        <input
+                          className={`focus:ring-offset-orange-800 focus:ring-2 focus:h-10 focus:w-10 h-8 w-8 rounded-full shrink-0`}
+                          {...register(question.name, {
+                            required:
+                              'กรุณาตอบคำถาม Please answer this question',
+                          })}
+                          type="radio"
+                          value={choice.value}
+                        />
+                        <span
+                          className={`px-4 gap-4 text-2xl font-semibold sm:text-3xl dark:text-gray-300 rounded-md text-white ${
+                            cIdx === 0
+                              ? 'bg-green-500'
+                              : cIdx === 1
+                              ? 'bg-rose-500'
+                              : cIdx === 2
+                              ? 'bg-yellow-500'
+                              : ''
+                          }`}
+                        >
+                          {/* <span
+                          className={`px-4 gap-4 text-2xl font-semibold sm:text-3xl dark:text-gray-300 rounded-md bg-${choice.color}-500`}
+                        > */}
+                          {choice.text}
+                        </span>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                <input
+                  {...register(question.name + 'R')}
+                  type="text"
+                  placeholder="หมายเหตุในข้อนี้"
+                  className="p-2 rounded"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="py-2 rounded-md bg-purple-100">
+          <div className="text-2xl text-slate-900 px-4">
+            22. แนบรูปภาพ Attach Image
+          </div>
+          <input
+            {...register('file')}
+            type="file"
+            placeholder="url of image"
+            className="pl-4 py-2 rounded"
+            onChange={(e) => {
+              const selectedFile = e.target.files?.[0]; // Access files safely using optional chaining
+
+              if (selectedFile) {
+                startUpload(selectedFile); // Trigger upload only if a file is selected
+              }
+            }}
+          />
+
+          {Boolean(progress) && !url && <progress value={progress} max="100" />}
+          {errors.file && (
+            <p className="text-rose-500">{`${errors.file?.message}`}</p>
+          )}
+        </div>
+        <div className="py-4 rounded-md bg-purple-100 inline-block">
+          <div className="text-2xl text-slate-900 px-4">หมายเหตุ Remark</div>
+          <input
+            {...register('remark')}
+            type="text"
+            placeholder="หมายเหตุ Remark"
+            className="mx-4 px-4 py-2 rounded"
+          />
+          {errors.remark && (
+            <p className="text-red-500">{`${errors.remark?.message}`}</p>
+          )}
+        </div>
+
+        <button
+          disabled={isSubmitting}
+          type="submit"
+          className="bg-purple-500 text-white shadow-xl hover:shadow-2xl rounded-full py-2 disabled:bg-gray-500 w-auto"
+        >
+          {isSubmitting && <Loader />}
+          กดปุ่ม Submit
+        </button>
+      </form>
+    </section>
+  );
+}
